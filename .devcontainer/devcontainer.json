@@ -1,0 +1,32 @@
+{
+  "name": "football-ml-yolov8-gpu-cu128",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "runArgs": ["--gpus=all"],
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": {}
+  },
+  "postCreateCommand": "python -c \"import torch; print('Torch:', torch.__version__, 'CUDA available:', torch.cuda.is_available(), 'Device count:', torch.cuda.device_count())\"",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "python.testing.pytestEnabled": true
+      },
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-toolsai.jupyter",
+        "ms-python.black-formatter"
+      ]
+    }
+  },
+  "mounts": [
+    "source=${localWorkspaceFolder}/input_videos,target=/workspaces/football-ml/input_videos,type=bind,consistency=cached"
+  ],
+  "remoteEnv": {
+    "PYTHONPATH": "/workspaces/football-ml"
+  }
+}

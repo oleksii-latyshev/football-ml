@@ -1,0 +1,43 @@
+# Project ignores
+input_videos
+outputs/
+*.mp4
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+dist/
+build/
+pip-wheel-metadata/
+*.egg
+.Python
+.venv/
+venv/
+ENV/
+env/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.code-workspace
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs / temp
+*.log
+logs/
+tmp/
+temp/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+yolov8x.pt
+runs
