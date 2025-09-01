@@ -1,0 +1,10 @@
+# Basic training configuration
+pretrained_model: yolov5xu  # baseline weights file (yolov5xu.pt)
+dataset_parameters_path: dataset/data.yaml
+epochs: 1  # quick smoke test, raise later
+batch: -1           # -1 => auto
+patience: 10
+device: 0           # GPU id, or set to 'cpu'
+cache: true
+export_onnx: true
+# hyperparameters_file: best_hyperparameters.yaml  # uncomment if you add this file
