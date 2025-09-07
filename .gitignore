@@ -1,5 +1,6 @@
 # Project ignores
 input_videos
+output_videos
 outputs/
 *.mp4
 *.pt
@@ -44,3 +45,5 @@ Desktop.ini
 yolov8x.pt
 runs
 dataset
+!models/.gitkeep
+models

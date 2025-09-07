@@ -40,7 +40,7 @@ from ultralytics import YOLO  # noqa: E402
 
 MODEL = "yolov5xu.pt"
 DATA = "dataset/data.yaml"
-EPOCHS = 1
+EPOCHS = 100
 BATCH = 4
 IMGSZ = 640
 DEVICE = 0  # or "cpu"

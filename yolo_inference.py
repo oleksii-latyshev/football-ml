@@ -15,7 +15,7 @@ def _torch_load_force_full(file, *args, **kwargs):  # pragma: no cover
 torch.load = _torch_load_force_full  # type: ignore
 
 VIDEO_PATH = Path('input_videos/08fd33_4.mp4')
-MODEL_WEIGHTS = 'yolov8x.pt' 
+MODEL_WEIGHTS = 'models/v1/weights/best.pt' 
 
 if not VIDEO_PATH.exists():
     raise FileNotFoundError(f"Video not found: {VIDEO_PATH.resolve()} — place your mp4 in input_videos/")
