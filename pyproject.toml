@@ -1,0 +1,45 @@
+[tool.ruff]
+# Target Python version for lint rules and formatting decisions
+# Detected 3.13 bytecode in __pycache__, so we set py313
+target-version = "py313"
+
+# Keep lines readable; Ruff formatter will wrap accordingly
+line-length = 100
+
+# Skip non-source folders
+exclude = [
+  ".git",
+  ".vscode",
+  ".venv",
+  "__pycache__",
+  "dataset",
+  "runs",
+  "models",
+  "output_videos",
+  "input_videos",
+]
+
+[tool.ruff.lint]
+# Rule sets:
+# E/F/W = pycodestyle/pyflakes/warnings
+# B = flake8-bugbear, UP = pyupgrade, I = isort, C90 = mccabe complexity
+select = ["E", "F", "W", "B", "UP", "I", "C90"]
+# When using a code formatter, long-line warnings are redundant
+ignore = ["E501"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.format]
+# Ruff's formatter is Black-compatible. It enforces 4-space indentation (not configurable).
+# We still set style knobs that are available.
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true
+
+# Optional: YAPF configuration (use if you want 2-space indentation)
+[tool.yapf]
+based_on_style = "pep8"
+column_limit = 100
+indent_width = 2
+dedent_closing_brackets = true

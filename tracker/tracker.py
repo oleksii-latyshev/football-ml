@@ -1,12 +1,14 @@
-from ultralytics import YOLO
-import supervision as sv
 import os
 import sys
+
 import cv2
 import numpy as np
+import supervision as sv
+from ultralytics import YOLO
 
-sys.path.append('../')
-from utils import get_center_of_bbox, get_bbox_width
+sys.path.append("../")
+from utils import get_bbox_width, get_center_of_bbox
+
 
 # Идея в том, что игрок отслеживается по кадрам видео
 # То есть при анализе видео - игрок смещается и нам нужно между кадрами понять, что это тот же игрок
@@ -14,13 +16,13 @@ class Tracker:
     def __init__(self, model_path):
         self.model = YOLO(model_path)
         self.tracker = sv.ByteTrack()
-    
+
     def detect_frames(self, frames):
         batch_size = 20
         detections = []
 
         for i in range(0, len(frames), batch_size):
-            batch_frames = frames[i:i + batch_size]
+            batch_frames = frames[i : i + batch_size]
             batch_detections = self.model.predict(batch_frames, conf=0.1)
             detections.extend(batch_detections)
         return detections
@@ -28,72 +30,67 @@ class Tracker:
     def get_object_tracks(self, frames, read_from_stub=False, stub_path=None):
         # Для отладки - можно прочитать из стаб файла, чтобы не гонять детекцию и трекинг каждый раз
         if read_from_stub and stub_path is not None and os.path.exists(stub_path):
-          import json
-          with open(stub_path, 'r') as f:
-            tracks = json.load(f)
-          return tracks
+            import json
+
+            with open(stub_path) as f:
+                tracks = json.load(f)
+            return tracks
 
         detections = self.detect_frames(frames)
 
-        tracks = {
-          "players": [], 
-          "referees": [],
-          "ball": []
-        }
+        tracks = {"players": [], "referees": [], "ball": []}
 
         for frame_num, detection in enumerate(detections):
-          cls_names = detection.names
-          cls_names_inv = { value:key for key,value in cls_names.items() }
+            cls_names = detection.names
+            cls_names_inv = {value: key for key, value in cls_names.items()}
 
-          # Преобразуем в формат, который понимает трекер (Supervision)
-          sv_detections = sv.Detections.from_ultralytics(detection)
+            # Преобразуем в формат, который понимает трекер (Supervision)
+            sv_detections = sv.Detections.from_ultralytics(detection)
 
-          # Небольшой костыль, представим вратаря как обычный игрок (заменяем его ид-шник на обычного игрока)
-          for object_index, class_id in enumerate(sv_detections.class_id):
-            if class_id == cls_names_inv['goalkeeper']:
-              sv_detections.class_id[object_index] = cls_names_inv['player']
-          
-          # Обновляем трекер для объекта с новыми детекциями
-          detection_with_tracks = self.tracker.update_with_detections(sv_detections)
+            # Небольшой костыль, представим вратаря как обычный игрок (заменяем его ид-шник на обычного игрока)
+            for object_index, class_id in enumerate(sv_detections.class_id):
+                if class_id == cls_names_inv["goalkeeper"]:
+                    sv_detections.class_id[object_index] = cls_names_inv["player"]
 
-          tracks["players"].append({})
-          tracks["referees"].append({})
-          tracks["ball"].append({})
+            # Обновляем трекер для объекта с новыми детекциями
+            detection_with_tracks = self.tracker.update_with_detections(sv_detections)
 
-          for frame_detection in detection_with_tracks:
-            bbox = frame_detection[0].tolist()
-            class_id = frame_detection[3]
-            # Раньше было так:
-            # track_id = frame_detection[4]
-            # ByteTrack / supervision may return numpy.int64 for IDs -> cast to native int for JSON serialisation
-            track_id = int(frame_detection[4])
+            tracks["players"].append({})
+            tracks["referees"].append({})
+            tracks["ball"].append({})
 
-            if class_id == cls_names_inv['player']:
-              tracks["players"][frame_num][track_id] = {
-                "bbox": bbox,
-                "frame": frame_num
-              }
-            elif class_id == cls_names_inv['referee']:
-              tracks["referees"][frame_num][track_id] = {
-                "bbox": bbox,
-                "frame": frame_num
-              }
-          
-          # Ищем мяч отдельно, так как его трекер не отслеживает (но не уверен, мб это лишнее и можно это была сделать выше)
-          for frame_detection in sv_detections:
-            bbox = frame_detection[0].tolist()
-            class_id = frame_detection[3]
+            for frame_detection in detection_with_tracks:
+                bbox = frame_detection[0].tolist()
+                class_id = frame_detection[3]
+                # Раньше было так:
+                # track_id = frame_detection[4]
+                # ByteTrack / supervision may return numpy.int64 for IDs -> cast to native int for JSON serialisation
+                track_id = int(frame_detection[4])
 
-            if class_id == cls_names_inv['ball']:
-              tracks["ball"][frame_num][1] = {
-                "bbox": bbox,
-                "frame": frame_num
-              }
-        
+                if class_id == cls_names_inv["player"]:
+                    tracks["players"][frame_num][track_id] = {
+                        "bbox": bbox,
+                        "frame": frame_num,
+                    }
+                elif class_id == cls_names_inv["referee"]:
+                    tracks["referees"][frame_num][track_id] = {
+                        "bbox": bbox,
+                        "frame": frame_num,
+                    }
+
+            # Ищем мяч отдельно, так как его трекер не отслеживает (но не уверен, мб это лишнее и можно это была сделать выше)
+            for frame_detection in sv_detections:
+                bbox = frame_detection[0].tolist()
+                class_id = frame_detection[3]
+
+                if class_id == cls_names_inv["ball"]:
+                    tracks["ball"][frame_num][1] = {"bbox": bbox, "frame": frame_num}
+
         if stub_path is not None:
-          import json
-          with open(stub_path, 'w') as f:
-            json.dump(tracks, f)
+            import json
+
+            with open(stub_path, "w") as f:
+                json.dump(tracks, f)
 
         return tracks
 
@@ -104,15 +101,18 @@ class Tracker:
         width = get_bbox_width(bbox)
 
         cv2.ellipse(
-          frame,
-          center=(x_center, y2),
-          axes=(int(width), int(0.35 * width)), # Ширина эллипса и высота эллипса, типа если внутри нарисовать линии, то сверху вниз и слева направа которые,
-          angle=0.0,
-          startAngle=-45, # Начинаем рисовать эллипс с этой точки (угол в градусах)
-          endAngle=235, # Заканчиваем рисовать эллипс в этой точке (угол в градусах) и получается как бы дуга с пробелом сверху
-          color=color,
-          thickness=2,
-          lineType=cv2.LINE_4
+            frame,
+            center=(x_center, y2),
+            axes=(
+                int(width),
+                int(0.35 * width),
+            ),  # Ширина эллипса и высота эллипса, типа если внутри нарисовать линии, то сверху вниз и слева направа которые,
+            angle=0.0,
+            startAngle=-45,  # Начинаем рисовать эллипс с этой точки (угол в градусах)
+            endAngle=235,  # Заканчиваем рисовать эллипс в этой точке (угол в градусах) и получается как бы дуга с пробелом сверху
+            color=color,
+            thickness=2,
+            lineType=cv2.LINE_4,
         )
 
         rectangle_width = 40
@@ -120,31 +120,38 @@ class Tracker:
 
         x1_rect = x_center - rectangle_width // 2
         x2_rect = x_center + rectangle_width // 2
-        y1_rect = (y2 - rectangle_height // 2) + 15 # +15 чтобы не пересекалось с эллипсом (рандомное число)
-        y2_rect = (y2 + rectangle_height // 2) + 15 # +15 чтобы не пересекалось с эллипсом (рандомное число)
+        y1_rect = (
+            y2 - rectangle_height // 2
+        ) + 15  # +15 чтобы не пересекалось с эллипсом (рандомное число)
+        y2_rect = (
+            y2 + rectangle_height // 2
+        ) + 15  # +15 чтобы не пересекалось с эллипсом (рандомное число)
 
         if track_id is not None:
-          cv2.rectangle(
-            frame,
-            (int(x1_rect), int(y1_rect)),
-            (int(x2_rect), int(y2_rect)),
-            color,
-            cv2.FILLED
-          )
+            cv2.rectangle(
+                frame,
+                (int(x1_rect), int(y1_rect)),
+                (int(x2_rect), int(y2_rect)),
+                color,
+                cv2.FILLED,
+            )
 
-          x1_text = x1_rect + 12 # +12 чтобы текст был по центру прямоугольника
-          if int(track_id) > 99:
-            x1_text -= 10
+            x1_text = x1_rect + 12  # +12 чтобы текст был по центру прямоугольника
+            if int(track_id) > 99:
+                x1_text -= 10
 
-          cv2.putText(
-            frame,
-            str(track_id),
-            (int(x1_text), int(y1_rect + 15)), # +15 чтобы текст не прилегал к краям прямоугольника
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.6, # Размер шрифта
-            (255, 255, 255), # Белый цвет текста
-            thickness=2
-          )
+            cv2.putText(
+                frame,
+                str(track_id),
+                (
+                    int(x1_text),
+                    int(y1_rect + 15),
+                ),  # +15 чтобы текст не прилегал к краям прямоугольника
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,  # Размер шрифта
+                (255, 255, 255),  # Белый цвет текста
+                thickness=2,
+            )
 
         return frame
 
@@ -152,14 +159,10 @@ class Tracker:
         y = int(bbox[1])
         x, _ = get_center_of_bbox(bbox)
 
-        triangle_points = np.array([
-          [x,y],
-          [x-10,y-20],
-          [x+10,y-20]
-        ])
+        triangle_points = np.array([[x, y], [x - 10, y - 20], [x + 10, y - 20]])
 
         cv2.drawContours(frame, [triangle_points], 0, color, cv2.FILLED)
-        cv2.drawContours(frame, [triangle_points], 0, (0,0,0), 2) # Черная обводка
+        cv2.drawContours(frame, [triangle_points], 0, (0, 0, 0), 2)  # Черная обводка
 
         return frame
 
@@ -176,22 +179,18 @@ class Tracker:
             # Draw players
             for track_id, player in player_dict.items():
                 # (0,0,255) - цвет для игроков (красный)
-                frame = self.draw_ellipse(frame, player["bbox"], (0,0,255), track_id)
+                frame = self.draw_ellipse(frame, player["bbox"], (0, 0, 255), track_id)
 
             # Draw referees
             for _, referee in referee_dict.items():
                 # (0,255,255) - цвет для рефери (желтый)
-                frame = self.draw_ellipse(frame, referee["bbox"], (0,255,255))
+                frame = self.draw_ellipse(frame, referee["bbox"], (0, 255, 255))
 
             # Draw ball
             for _, ball in ball_dict.items():
                 # (255,0,0) - цвет для мяча (синий)
-                frame = self.draw_triangle(frame, ball["bbox"], (255,0,0))
+                frame = self.draw_triangle(frame, ball["bbox"], (255, 0, 0))
 
             output_video_frames.append(frame)
 
         return output_video_frames
-
-
-
-     
