@@ -6,3 +6,4 @@ matplotlib>=3.7
 tqdm>=4.66
 PyYAML>=6.0
 supervision==0.26.1
+scikit-learn==1.7.2
