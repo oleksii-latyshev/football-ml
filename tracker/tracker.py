@@ -21,9 +21,12 @@ class Tracker:
     def interpolate_ball_positions(self, ball_positions):
         # Нужно для того, чтоб если на кадре 1 распознали мяч, на кадре 2 не распознали, а на кадре 3 распознали, то на кадре 2 с помощью математики так же просчитали где он был
         # Подставляем NaN вместо отсутствующих bbox и строим DataFrame
-        raw = [
-            (x.get(1, {}).get("bbox") or [np.nan, np.nan, np.nan, np.nan]) for x in ball_positions
-        ]
+        raw = []
+        for x in ball_positions:
+            # Support both int and string keys when coming from JSON stubs
+            info = x.get(1) or x.get("1") or {}
+            bbox = info.get("bbox") if isinstance(info, dict) else None
+            raw.append(bbox or [np.nan, np.nan, np.nan, np.nan])
         df = pd.DataFrame(raw, columns=["x1", "y1", "x2", "y2"], dtype=float)
 
         # Если все значения пропущены (ни одного детекта), не генерируем фейковые координаты
@@ -31,7 +34,9 @@ class Tracker:
             return ball_positions
 
         # Интерполяция + заполнение краёв
-        df = df.interpolate().bfill()
+        df = df.interpolate(
+            method="linear",
+        ).bfill()
 
         return [{1: {"bbox": row}} for row in df.to_numpy().tolist()]
 
@@ -198,6 +203,10 @@ class Tracker:
             for track_id, player in player_dict.items():
                 color = player.get("team_color", (0, 0, 255))
                 frame = self.draw_ellipse(frame, player["bbox"], color, track_id)
+
+                if player.get("has_ball", False):
+                    # (0,255,255) - цвет для игрока с мячом (желтый треугольник)
+                    frame = self.draw_triangle(frame, player["bbox"], (0, 255, 255))
 
             # Draw referees
             for _, referee in referee_dict.items():

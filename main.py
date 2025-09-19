@@ -1,3 +1,4 @@
+from player_ball_assigner import PlayerBallAssigner
 from team_assigner import TeamAssigner
 from tracker import Tracker
 from utils import read_video, save_video
@@ -27,6 +28,23 @@ def main():
             team = team_assigner.get_player_team(video_frames[frame_num], bbox, player_id)
             tracks["players"][frame_num][player_id]["team"] = team
             tracks["players"][frame_num][player_id]["team_color"] = team_assigner.team_colors[team]
+
+    # Добавляем логику для связи игроков с мячом (если мяч близко к игроку, то он владеет мячом и мы подсвечиваем его)
+    player_ball_assigner = PlayerBallAssigner()
+
+    for frame_num, player_track in enumerate(tracks["players"]):
+        # Robust access to ball: handle missing frames and string/int keys from JSON stubs
+        ball_frame = tracks["ball"][frame_num]
+        ball_info = ball_frame.get(1) or ball_frame.get("1")
+        if not ball_info or "bbox" not in ball_info:
+            # No ball detected/interpolated on this frame
+            continue
+
+        ball_bbox = ball_info["bbox"]
+        assigned_player_id = player_ball_assigner.assign_ball_to_players(player_track, ball_bbox)
+
+        if assigned_player_id is not None:
+            tracks["players"][frame_num][assigned_player_id]["has_ball"] = True
 
     # Наносим аннотации на видео
     output_video_frames = tracker.draw_annotations(video_frames, tracks)
