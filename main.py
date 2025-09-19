@@ -13,6 +13,9 @@ def main():
         video_frames, read_from_stub=True, stub_path="stubs/track_stubs.json"
     )
 
+    # Интерполируем позиции мяча
+    tracks["ball"] = tracker.interpolate_ball_positions(tracks["ball"])
+
     # Инициализируем распределитель команд с двумя командами (1 и 2)
     team_assigner = TeamAssigner()
     team_assigner.assign_team_color(video_frames[0], tracks["players"][0])

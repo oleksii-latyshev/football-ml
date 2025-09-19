@@ -3,6 +3,7 @@ import sys
 
 import cv2
 import numpy as np
+import pandas as pd
 import supervision as sv
 from ultralytics import YOLO
 
@@ -16,6 +17,23 @@ class Tracker:
     def __init__(self, model_path):
         self.model = YOLO(model_path)
         self.tracker = sv.ByteTrack()
+
+    def interpolate_ball_positions(self, ball_positions):
+        # Нужно для того, чтоб если на кадре 1 распознали мяч, на кадре 2 не распознали, а на кадре 3 распознали, то на кадре 2 с помощью математики так же просчитали где он был
+        # Подставляем NaN вместо отсутствующих bbox и строим DataFrame
+        raw = [
+            (x.get(1, {}).get("bbox") or [np.nan, np.nan, np.nan, np.nan]) for x in ball_positions
+        ]
+        df = pd.DataFrame(raw, columns=["x1", "y1", "x2", "y2"], dtype=float)
+
+        # Если все значения пропущены (ни одного детекта), не генерируем фейковые координаты
+        if df.isna().all().all():
+            return ball_positions
+
+        # Интерполяция + заполнение краёв
+        df = df.interpolate().bfill()
+
+        return [{1: {"bbox": row}} for row in df.to_numpy().tolist()]
 
     def detect_frames(self, frames):
         batch_size = 20
