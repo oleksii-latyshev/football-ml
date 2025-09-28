@@ -189,7 +189,42 @@ class Tracker:
 
         return frame
 
-    def draw_annotations(self, video_frames, tracks):
+    def draw_team_ball_control(self, frame, frame_num, team_ball_control):
+        # Draw a semitransparent rectangle at the bottom
+        overlay = frame.copy()
+        cv2.rectangle(
+            overlay, (1350, 850), (1900, 970), (255, 255, 255), -1
+        )  # Просто настраиваем позицию и размер
+        alpha = 0.4
+        cv2.addWeighted(overlay, alpha, frame, 1 - alpha, 0, frame)
+
+        # Use the possession labels collected up to the current frame (IDs are 1 or 2)
+        team_ball_control_till_frame = team_ball_control[: frame_num + 1]
+        # Get the number of times each team had ball control
+        team_1_num_frames = team_ball_control_till_frame[team_ball_control_till_frame == 1].shape[0]
+        team_2_num_frames = team_ball_control_till_frame[team_ball_control_till_frame == 2].shape[0]
+        # Avoid division by zero when no possession has been assigned yet
+        total = team_1_num_frames + team_2_num_frames
+        if total == 0:
+            team_1 = None
+            team_2 = None
+        else:
+            team_1 = team_1_num_frames / total
+            team_2 = team_2_num_frames / total
+
+        if team_1 is None:
+            team1_text = "Team 1 Ball Control: N/A"
+            team2_text = "Team 2 Ball Control: N/A"
+        else:
+            team1_text = f"Team 1 Ball Control: {team_1:.2%}"
+            team2_text = f"Team 2 Ball Control: {team_2:.2%}"
+
+        cv2.putText(frame, team1_text, (1400, 900), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 2)
+        cv2.putText(frame, team2_text, (1400, 950), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 2)
+
+        return frame
+
+    def draw_annotations(self, video_frames, tracks, team_ball_control):
         output_video_frames = []
 
         for frame_num, frame in enumerate(video_frames):
@@ -217,6 +252,9 @@ class Tracker:
             for _, ball in ball_dict.items():
                 # (255,0,0) - цвет для мяча (синий)
                 frame = self.draw_triangle(frame, ball["bbox"], (255, 0, 0))
+
+            # Draw team ball control
+            frame = self.draw_team_ball_control(frame, frame_num, team_ball_control)
 
             output_video_frames.append(frame)
 

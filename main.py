@@ -1,3 +1,5 @@
+import numpy as np
+
 from player_ball_assigner import PlayerBallAssigner
 from team_assigner import TeamAssigner
 from tracker import Tracker
@@ -32,6 +34,8 @@ def main():
     # Добавляем логику для связи игроков с мячом (если мяч близко к игроку, то он владеет мячом и мы подсвечиваем его)
     player_ball_assigner = PlayerBallAssigner()
 
+    team_ball_control = []
+
     for frame_num, player_track in enumerate(tracks["players"]):
         # Robust access to ball: handle missing frames and string/int keys from JSON stubs
         ball_frame = tracks["ball"][frame_num]
@@ -45,9 +49,13 @@ def main():
 
         if assigned_player_id is not None:
             tracks["players"][frame_num][assigned_player_id]["has_ball"] = True
+            team_ball_control.append(tracks["players"][frame_num][assigned_player_id]["team"])
+        else:
+            team_ball_control.append(team_ball_control[-1])
 
     # Наносим аннотации на видео
-    output_video_frames = tracker.draw_annotations(video_frames, tracks)
+    team_ball_control = np.array(team_ball_control)
+    output_video_frames = tracker.draw_annotations(video_frames, tracks, team_ball_control)
 
     save_video(output_video_frames, "output_videos/output.avi")
 
