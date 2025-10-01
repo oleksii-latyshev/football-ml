@@ -19,6 +19,9 @@ def main():
         video_frames, read_from_stub=True, stub_path="stubs/track_stubs.json"
     )
 
+    # Get object positions (foot for players, center for ball) and add to tracks
+    tracker.add_position_to_tracks(tracks)
+
     # Инициализируем оценщик движения камеры
     camera_movement_estimator = CameraMovementEstimator(video_frames[0])
     camera_movement_stub_path = "stubs/camera_movement_stub.json"
@@ -30,6 +33,8 @@ def main():
         camera_movement_per_frame = camera_movement_estimator.get_camera_movement(
             video_frames, save_to_stub=True, stub_path=camera_movement_stub_path
         )
+
+    camera_movement_estimator.add_adjust_positions_to_tracks(tracks, camera_movement_per_frame)
 
     # Интерполируем позиции мяча
     tracks["ball"] = tracker.interpolate_ball_positions(tracks["ball"])

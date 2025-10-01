@@ -17,3 +17,10 @@ def measure_distance(point1, point2):
 
 def measure_xy_distance(point1, point2):
     return point1[0] - point2[0], point1[1] - point2[1]
+
+
+def get_foot_position(bbox):
+    x1, y1, x2, y2 = bbox
+    foot_x = int((x1 + x2) / 2)
+    foot_y = int(y2)  # Нижняя часть bounding box
+    return foot_x, foot_y
