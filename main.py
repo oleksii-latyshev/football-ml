@@ -1,5 +1,8 @@
+import os
+
 import numpy as np
 
+from camera_movement_estimator import CameraMovementEstimator
 from player_ball_assigner import PlayerBallAssigner
 from team_assigner import TeamAssigner
 from tracker import Tracker
@@ -15,6 +18,18 @@ def main():
     tracks = tracker.get_object_tracks(
         video_frames, read_from_stub=True, stub_path="stubs/track_stubs.json"
     )
+
+    # Инициализируем оценщик движения камеры
+    camera_movement_estimator = CameraMovementEstimator(video_frames[0])
+    camera_movement_stub_path = "stubs/camera_movement_stub.json"
+    if os.path.exists(camera_movement_stub_path):
+        camera_movement_per_frame = camera_movement_estimator.get_camera_movement(
+            video_frames, read_from_stub=True, stub_path=camera_movement_stub_path
+        )
+    else:
+        camera_movement_per_frame = camera_movement_estimator.get_camera_movement(
+            video_frames, save_to_stub=True, stub_path=camera_movement_stub_path
+        )
 
     # Интерполируем позиции мяча
     tracks["ball"] = tracker.interpolate_ball_positions(tracks["ball"])
@@ -34,7 +49,8 @@ def main():
     # Добавляем логику для связи игроков с мячом (если мяч близко к игроку, то он владеет мячом и мы подсвечиваем его)
     player_ball_assigner = PlayerBallAssigner()
 
-    team_ball_control = []
+    team_ball_control = []  # список идентификаторов команды, владеющей мячом по кадрам
+    last_team_with_ball = None
 
     for frame_num, player_track in enumerate(tracks["players"]):
         # Robust access to ball: handle missing frames and string/int keys from JSON stubs
@@ -49,13 +65,20 @@ def main():
 
         if assigned_player_id is not None:
             tracks["players"][frame_num][assigned_player_id]["has_ball"] = True
-            team_ball_control.append(tracks["players"][frame_num][assigned_player_id]["team"])
+            last_team_with_ball = tracks["players"][frame_num][assigned_player_id]["team"]
+            team_ball_control.append(last_team_with_ball)
         else:
-            team_ball_control.append(team_ball_control[-1])
+            # Если ранее кто-то владел мячом — повторяем, иначе ставим 0 (нет владения)
+            team_ball_control.append(last_team_with_ball if last_team_with_ball is not None else 0)
 
-    # Наносим аннотации на видео
+    # Наносим владение мячем командами на видео
     team_ball_control = np.array(team_ball_control)
     output_video_frames = tracker.draw_annotations(video_frames, tracks, team_ball_control)
+
+    # Наносим движение камеры на видео
+    output_video_frames = camera_movement_estimator.draw_camera_movement(
+        output_video_frames, camera_movement_per_frame
+    )
 
     save_video(output_video_frames, "output_videos/output.avi")
 
