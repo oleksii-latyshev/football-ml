@@ -1,8 +1,11 @@
 import os
 
+import cv2
 import numpy as np
 
 from camera_movement_estimator import CameraMovementEstimator
+from event_detector import EventDetector
+from exporter import TracksJSONExporter
 from player_ball_assigner import PlayerBallAssigner
 from speed_and_distance_estimator import SpeedAndDistance_Estimator
 from team_assigner import TeamAssigner
@@ -12,7 +15,12 @@ from view_transformer import ViewTransformer
 
 
 def main():
-    video_frames = read_video("input_videos/08fd33_4.mp4")
+    video_path = "input_videos/08fd33_4.mp4"
+    video_frames = read_video(video_path)
+    # Получаем реальный FPS видео (если не удается - падаем обратно на 24)
+    cap = cv2.VideoCapture(video_path)
+    video_fps = cap.get(cv2.CAP_PROP_FPS) or 24
+    cap.release()
 
     # Инициализируем трекер с моделью
     tracker = Tracker("models/v1/weights/best.pt")
@@ -72,7 +80,8 @@ def main():
         ball_frame = tracks["ball"][frame_num]
         ball_info = ball_frame.get(1) or ball_frame.get("1")
         if not ball_info or "bbox" not in ball_info:
-            # No ball detected/interpolated on this frame
+            # Даже если мяча нет на кадре - добавляем владение прошлого кадра / 0 чтобы длины совпадали
+            team_ball_control.append(last_team_with_ball if last_team_with_ball is not None else 0)
             continue
 
         ball_bbox = ball_info["bbox"]
@@ -101,6 +110,26 @@ def main():
     )
 
     save_video(output_video_frames, "output_videos/output.avi")
+
+    # === Export structured tracking + analytics data to JSON for external TS service ===
+    exporter = TracksJSONExporter()
+    os.makedirs("output_videos", exist_ok=True)
+    # Детектируем события (пас / удар)
+    event_detector = EventDetector()
+    events = event_detector.detect(tracks)
+    # Добавим счётчики пасов/ударов в треки для дальнейшей визуализации
+    event_detector.add_event_counts_to_tracks(tracks, events)
+
+    exporter.export(
+        output_path="output_videos/output_data.json",
+        tracks=tracks,
+        camera_movement=camera_movement_per_frame,
+        team_ball_control=team_ball_control.tolist()
+        if hasattr(team_ball_control, "tolist")
+        else team_ball_control,
+        video_fps=int(video_fps),
+        events=[e.to_dict() for e in events],
+    )
 
 
 if __name__ == "__main__":

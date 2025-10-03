@@ -255,6 +255,29 @@ class Tracker:
                     # (0,255,255) - цвет для игрока с мячом (желтый треугольник)
                     frame = self.draw_triangle(frame, player["bbox"], (0, 255, 255))
 
+                # Добавляем текстовую статистику (пасы / удары) под прямоугольником ID
+                passes = player.get("passes")
+                shots = player.get("shots")
+                if passes is not None or shots is not None:
+                    bbox = player["bbox"]
+                    x_center, _ = get_center_of_bbox(bbox)
+                    y_bottom = int(bbox[3]) + 55  # чуть ниже чем скорость/дистанция
+                    stats_parts = []
+                    if passes is not None:
+                        stats_parts.append(f"P:{passes}")
+                    if shots is not None:
+                        stats_parts.append(f"S:{shots}")
+                    if stats_parts:
+                        cv2.putText(
+                            frame,
+                            " ".join(stats_parts),
+                            (int(x_center - 30), y_bottom),
+                            cv2.FONT_HERSHEY_SIMPLEX,
+                            0.5,
+                            (0, 0, 0),
+                            2,
+                        )
+
             # Draw referees
             for _, referee in referee_dict.items():
                 # (0,255,255) - цвет для рефери (желтый)
